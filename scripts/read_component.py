@@ -25,7 +25,7 @@ def call_cli(executable, *arguments):
     return response["value"]
 
 
-def read_component(executable, project, designator, pcb):
+def read_component(executable, project, designator, pcb, check_schematic=False):
     existing = {str(item["sessionId"]) for item in call_cli(executable, "session", "list")}
     session = call_cli(executable, "open", "--path", project.as_posix(), "--headless", "true")
     session_id = str(session["sessionId"])
@@ -37,7 +37,8 @@ def read_component(executable, project, designator, pcb):
         script = Path(__file__).with_name("read_component.js").resolve()
         return call_cli(
             executable, "invoke", "--session", session_id, "--code-file", script.as_posix(),
-            "--args", json.dumps({"designator": designator, "pcb": pcb}), "--timeout", "60000",
+            "--args", json.dumps({"designator": designator, "pcb": pcb, "checkSchematic": check_schematic}),
+            "--timeout", "60000",
         )
     finally:
         call_cli(executable, "session", "close", "--session", session_id, "--destroy")
@@ -54,11 +55,17 @@ def copy_project(project, destination):
     return index
 
 
+def pin_networks(pins):
+    return {(str(pin["number"]), pin["net"]) for pin in pins}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project", type=Path, help="Path to the .eprj3 project index")
     parser.add_argument("designator", help="PCB reference designator, for example U1")
     parser.add_argument("--pcb", help="PCB name (required for multi-PCB projects)")
+    parser.add_argument("--check-schematic", action="store_true",
+                        help="Compare each PCB pad with the linked schematic netlist")
     parser.add_argument("--cli", help="Path to lceda-pro or easyeda-pro")
     args = parser.parse_args()
     project = args.project.resolve()
@@ -73,11 +80,15 @@ def main():
     try:
         with tempfile.TemporaryDirectory(prefix="lceda-ldo-read-") as temp:
             snapshot = copy_project(project, Path(temp))
-            report = read_component(executable, snapshot, args.designator, args.pcb)
+            report = read_component(executable, snapshot, args.designator, args.pcb, args.check_schematic)
     except (OSError, RuntimeError, subprocess.TimeoutExpired) as exc:
         parser.exit(1, f"{exc}\n")
+    if args.check_schematic:
+        report["connectionsMatch"] = pin_networks(report["pads"]) == pin_networks(report["schematicPins"])
     sys.stdout.reconfigure(encoding="utf-8")
     print(json.dumps(report, ensure_ascii=False, indent=2))
+    if report.get("connectionsMatch") is False:
+        parser.exit(1, f"{args.designator}: PCB and schematic pin networks differ\n")
 
 
 if __name__ == "__main__":
