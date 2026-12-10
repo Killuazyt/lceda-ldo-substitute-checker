@@ -1,0 +1,84 @@
+"""Export one component from an EasyEDA Pro PCB through its desktop CLI."""
+
+import argparse
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+
+def call_cli(executable, *arguments):
+    process = subprocess.run(
+        [executable, *arguments], capture_output=True, encoding="utf-8",
+        errors="replace", timeout=90,
+    )
+    try:
+        response = json.loads(process.stdout.lstrip("\ufeff"))
+    except ValueError as exc:
+        message = process.stderr.strip() or process.stdout.strip() or "no output"
+        raise RuntimeError(f"EDA CLI {arguments[0]} returned invalid JSON: {message}") from exc
+    if process.returncode or not response.get("ok"):
+        raise RuntimeError(f"EDA CLI {arguments[0]} failed: {response.get('error') or process.stderr}")
+    return response["value"]
+
+
+def read_component(executable, project, designator, pcb):
+    existing = {str(item["sessionId"]) for item in call_cli(executable, "session", "list")}
+    session = call_cli(executable, "open", "--path", project.as_posix(), "--headless", "true")
+    session_id = str(session["sessionId"])
+    if session_id in existing or not session.get("headless"):
+        raise RuntimeError("Expected a new hidden session. Run against a separate project copy.")
+    try:
+        if not session.get("path") or Path(session["path"]).resolve() != project:
+            raise RuntimeError("EDA opened a different project than requested")
+        script = Path(__file__).with_name("read_component.js").resolve()
+        return call_cli(
+            executable, "invoke", "--session", session_id, "--code-file", script.as_posix(),
+            "--args", json.dumps({"designator": designator, "pcb": pcb}), "--timeout", "60000",
+        )
+    finally:
+        call_cli(executable, "session", "close", "--session", session_id, "--destroy")
+
+
+def copy_project(project, destination):
+    # The client can rewrite the index when opening even a read-only query.
+    index = destination / project.name
+    shutil.copyfile(project, index)
+    for folder in ("sch", "pcb", "panel"):
+        source = project.parent / folder
+        if source.is_dir():
+            shutil.copytree(source, destination / folder)
+    return index
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("project", type=Path, help="Path to the .eprj3 project index")
+    parser.add_argument("designator", help="PCB reference designator, for example U1")
+    parser.add_argument("--pcb", help="PCB name (required for multi-PCB projects)")
+    parser.add_argument("--cli", help="Path to lceda-pro or easyeda-pro")
+    args = parser.parse_args()
+    project = args.project.resolve()
+    if not project.is_file() or project.suffix.lower() != ".eprj3":
+        parser.error("project must be an existing .eprj3 file")
+    executable = (
+        args.cli or os.environ.get("LCEDA_CLI")
+        or shutil.which("lceda-pro") or shutil.which("easyeda-pro")
+    )
+    if not executable:
+        parser.error("set LCEDA_CLI or pass --cli with the EasyEDA Pro executable path")
+    try:
+        with tempfile.TemporaryDirectory(prefix="lceda-ldo-read-") as temp:
+            snapshot = copy_project(project, Path(temp))
+            report = read_component(executable, snapshot, args.designator, args.pcb)
+    except (OSError, RuntimeError, subprocess.TimeoutExpired) as exc:
+        parser.exit(1, f"{exc}\n")
+    sys.stdout.reconfigure(encoding="utf-8")
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()
