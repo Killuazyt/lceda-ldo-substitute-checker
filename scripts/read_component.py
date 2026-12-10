@@ -59,6 +59,21 @@ def pin_networks(pins):
     return {(str(pin["number"]), pin["net"]) for pin in pins}
 
 
+def read_project_component(project, designator, pcb=None, *, cli=None, check_schematic=False):
+    project = Path(project).resolve()
+    if not project.is_file() or project.suffix.lower() != ".eprj3":
+        raise ValueError("project must be an existing .eprj3 file")
+    executable = cli or os.environ.get("LCEDA_CLI") or shutil.which("lceda-pro") or shutil.which("easyeda-pro")
+    if not executable:
+        raise ValueError("set LCEDA_CLI or pass --cli with the EasyEDA Pro executable path")
+    with tempfile.TemporaryDirectory(prefix="lceda-ldo-read-") as temp:
+        snapshot = copy_project(project, Path(temp))
+        report = read_component(executable, snapshot, designator, pcb, check_schematic)
+    if check_schematic:
+        report["connectionsMatch"] = pin_networks(report["pads"]) == pin_networks(report["schematicPins"])
+    return report
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project", type=Path, help="Path to the .eprj3 project index")
@@ -68,23 +83,14 @@ def main():
                         help="Compare each PCB pad with the linked schematic netlist")
     parser.add_argument("--cli", help="Path to lceda-pro or easyeda-pro")
     args = parser.parse_args()
-    project = args.project.resolve()
-    if not project.is_file() or project.suffix.lower() != ".eprj3":
-        parser.error("project must be an existing .eprj3 file")
-    executable = (
-        args.cli or os.environ.get("LCEDA_CLI")
-        or shutil.which("lceda-pro") or shutil.which("easyeda-pro")
-    )
-    if not executable:
-        parser.error("set LCEDA_CLI or pass --cli with the EasyEDA Pro executable path")
     try:
-        with tempfile.TemporaryDirectory(prefix="lceda-ldo-read-") as temp:
-            snapshot = copy_project(project, Path(temp))
-            report = read_component(executable, snapshot, args.designator, args.pcb, args.check_schematic)
+        report = read_project_component(
+            args.project, args.designator, args.pcb, cli=args.cli, check_schematic=args.check_schematic,
+        )
+    except ValueError as exc:
+        parser.error(str(exc))
     except (OSError, RuntimeError, subprocess.TimeoutExpired) as exc:
         parser.exit(1, f"{exc}\n")
-    if args.check_schematic:
-        report["connectionsMatch"] = pin_networks(report["pads"]) == pin_networks(report["schematicPins"])
     sys.stdout.reconfigure(encoding="utf-8")
     print(json.dumps(report, ensure_ascii=False, indent=2))
     if report.get("connectionsMatch") is False:

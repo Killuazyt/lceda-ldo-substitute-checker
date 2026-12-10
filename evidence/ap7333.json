@@ -1,0 +1,19 @@
+{
+  "datasheet": {
+    "manufacturer": "Diodes Incorporated",
+    "title": "AP7333",
+    "revision": "Rev. 2, November 2009",
+    "url": "https://www.diodes.com/datasheet/download/AP7333.pdf",
+    "sha256": "cc084f75d5f4566c3ebdb6a1b35d669ca29ea204cf65c3f6d94267efebdd9682",
+    "orderingPage": 2,
+    "pinoutPage": 3
+  },
+  "parts": {
+    "AP7333-33SAG-7": "SOT23",
+    "AP7333-33SRG-7": "SOT23R"
+  },
+  "pinouts": {
+    "SOT23":  {"1": "IN",  "2": "OUT", "3": "GND"},
+    "SOT23R": {"1": "GND", "2": "OUT", "3": "IN"}
+  }
+}

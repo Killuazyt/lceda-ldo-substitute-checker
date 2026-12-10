@@ -2,11 +2,35 @@
 
 #嘉立创EDA AI生态热身赛
 
-本项目参加嘉立创 EDA AI 驱动硬件开发工具生态热身赛的 AI Agent 赛道。目前可以按位号读取 PCB 上的料号、封装和焊盘网络，并与关联原理图的网表逐脚核对。手册解析和替代料判定处于开发计划中。
+本项目参加嘉立创 EDA AI 驱动硬件开发工具生态热身赛的 AI Agent 赛道。目前可以按位号读取 PCB 上的料号、封装和焊盘网络，与关联原理图逐脚核对，并用已核对的原厂手册证据定位 AP7333 替代料的引脚冲突。模型自动提取手册资料和电气规格核验处于开发计划中。
 
 PCB 设计完成后遇到贴片缺料，工程师可以给出目标位号、候选料号和原厂数据手册。项目计划通过嘉立创 EDA 专业版 CLI 读取 `.eprj3` 工程中的 BOM、原理图网表和 PCB 焊盘网络，由模型提取对应封装的引脚功能和电气规格，再根据现有接线和给定工况运行核验。报告将列出冲突的焊盘、网络和数据手册页码，资料不足时提示人工确认。
 
 首版覆盖固定输出 LDO。仓库附带一块面向传感器供电的 5 V 转 3.3 V 电源样板，作为后续替代料案例的接线基准。
+
+## 案例一 · AP7333-33SRG-7 的引脚冲突
+
+样板 U1 原装 `AP7333-33SAG-7`。缺料时拿到同为 3.3 V 的 `AP7333-33SRG-7`，可以检查它按原方向贴装时每个引脚会接到哪里。打开嘉立创 EDA 专业版，在仓库根目录运行以下 PowerShell 命令。
+
+```powershell
+$env:LCEDA_CLI = 'D:\Program Files\lceda-pro\lceda-pro.exe'  # 按本机安装位置调整
+$project = 'examples/ap7333-power/ap7333-power.eprj3'
+python scripts/check_pinout.py $project U1 --pcb PCB1 --candidate AP7333-33SRG-7
+```
+
+该命令输出中文 Markdown。实测焊盘 1 接 `5V`，原件需要输入，候选件在此脚接地。焊盘 3 接 `GND`，候选件在此脚需要输入。焊盘 2 的输出功能一致。因此这个候选件不能按原方向直接替换 U1。[实际运行报告](examples/ap7333-power/reports/ap7333-33srg-7.md)
+
+每次运行都从工程副本读取 U1 的两侧接线，再用完整料号选择原件和候选件各自的封装列，逐焊盘比较。当前手册证据覆盖这两个完整料号，记录了原厂 PDF 的版本、页码和 SHA-256。第 2 页给出订购代码与顶视图，第 3 页列出各引脚的功能。[结构化证据](evidence/ap7333.json) · [原厂手册第 2 页](https://www.diodes.com/datasheet/download/AP7333.pdf#page=2) · [原厂手册第 3 页](https://www.diodes.com/datasheet/download/AP7333.pdf#page=3)
+
+在同一块板上改变 `--candidate` 可复现实测对照。加 `--format json` 可获取机器可读的 `status`、逐脚结果和证据来源。
+
+| 候选输入 | 判定 | 退出码 |
+| --- | --- | --- |
+| `AP7333-33SRG-7` | `pin_conflict`，焊盘 1、3 冲突 | 1 |
+| `AP7333-33SAG-7` | `pin_match`，原型号的三个引脚功能均一致 | 0 |
+| `AP7333-33` | `needs_review`，料号缺少封装后缀 | 2 |
+
+若工程两侧接线不一致，报告会列出有差异的焊盘和网络，返回 `needs_review`。工程或证据读取失败时退出码为 3。引脚匹配后，仍需单独核验电压、电流、散热和封装尺寸。
 
 ## 在参赛样板上复现
 
@@ -19,7 +43,7 @@ python scripts/read_component.py $project U1 --pcb PCB1 --check-schematic
 python scripts/verify_power_sample.py
 ```
 
-U1 为 Diodes `AP7333-33SAG-7`，立创编号 `C150746`，库封装 `SOT-23-3_L2.9-W1.3-P1.90-LS2.4-BR`。J1 引入 5 V，J2 引出 3.3 V，C1、C2 分别在输入和输出对地接一颗 1 µF、25 V、X7R 陶瓷电容。U1 的引脚功能以原厂手册第 2 页的 SOT23 引脚表为准。[原厂手册](https://www.diodes.com/datasheet/download/AP7333.pdf#page=2) · [U1 料号](https://www.lcsc.com/product-detail/C150746.html) · [电容料号](https://www.lcsc.com/product-detail/C116352.html)
+U1 为 Diodes `AP7333-33SAG-7`，立创编号 `C150746`，库封装 `SOT-23-3_L2.9-W1.3-P1.90-LS2.4-BR`。J1 引入 5 V，J2 引出 3.3 V，C1、C2 分别在输入和输出对地接一颗 1 µF、25 V、X7R 陶瓷电容。U1 的引脚功能取自原厂手册第 3 页的 SOT23 列。[原厂引脚功能表](https://www.diodes.com/datasheet/download/AP7333.pdf#page=3) · [U1 料号](https://www.lcsc.com/product-detail/C150746.html) · [电容料号](https://www.lcsc.com/product-detail/C116352.html)
 
 | 位号 | 1 脚 | 2 脚 | 3 脚 |
 | --- | --- | --- | --- |
@@ -61,9 +85,9 @@ python scripts/read_component.py $project U4 --pcb PCB1
 | 目标 | 预期结果 | 状态 |
 | --- | --- | --- |
 | 读取真实 EDA 工程 | 能按位号导出料号、封装、焊盘编号及其网络 | 官方样板 U1、U4 已通过。自建参赛样板原理图与 PCB 已核对 11/11 脚，差异反例已通过 |
-| 所检条件匹配 | 报告列出通过的引脚和电气项目，附原厂手册页码 | 待实现 |
-| 引脚冲突 | 能指出 AP7333 两种封装版本的输入与地互换所涉及的焊盘和网络 | 待实现 |
-| 资料不足 | 缺少完整型号、对应封装信息或必要工况时，提示待人工确认并列出缺项 | 待实现 |
+| 所检条件匹配 | 报告列出通过的引脚和电气项目，附原厂手册页码 | 已用原型号对照验证 3 个引脚一致。电气规格待实现 |
+| 引脚冲突 | 能指出 AP7333 两种封装版本的输入与地互换所涉及的焊盘和网络 | 已实测 SOT23R 候选件在原板焊盘 1（5V）、3（GND）上冲突，报告附原厂手册页码 |
+| 资料不足 | 缺少完整型号、对应封装信息或必要工况时，提示待人工确认并列出缺项 | 已实测不完整料号转人工确认。电气工况缺项待实现 |
 | 模型验证 | 用同一版本、同一组案例实测 DeepSeek、OpenAI、Google 和 Anthropic，记录模型版本、运行命令及结果 | 待实测 |
 | 节省核对时间 | 用同一批案例比较人工查表和工具辅助的核验耗时，记录漏判和误判 | 待实测 |
 
