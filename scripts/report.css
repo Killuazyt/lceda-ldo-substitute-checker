@@ -1,0 +1,92 @@
+* { box-sizing: border-box }
+:root { color: #172f3c; background: #f2f6f7; font: 15px/1.65 "Segoe UI","Microsoft YaHei",sans-serif }
+body { margin: 0; overflow-wrap: anywhere }
+main { max-width: 1110px; margin: auto; padding: 34px 28px 58px }
+.brand, header, .line { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap }
+.brand { font-size: 13px; border-bottom: 1px solid #cbdadb; padding-bottom: 17px; color: #506c75 }
+.brand b { color: #006550; letter-spacing: 2px }
+i { display: inline-block; width: 16px; height: 16px; margin-right: 6px; background: #007e68; vertical-align: -3px;
+    border: 4px double white; box-shadow: 0 0 0 1px #007e68; transform: rotate(45deg) }
+h1 { font-size: clamp(25px,4vw,37px); margin: 22px 0 0; letter-spacing: -.5px }
+h2, h3, p, dl, dd { margin: 0 }
+h2 { font-size: 20px }
+h3 { font-size: 16px; margin: 22px 0 10px }
+.line small { margin-top: 12px }
+.info, small, .back, dt, .limit, .conditions p, footer { color: #526d76; font-size: 14px }
+.info, code, .choice b, dd { font-family: Consolas,monospace }
+a { color: #006e69; text-underline-offset: 3px }
+.counts { display: flex; margin: 18px 0; gap: 38px }
+.counts div { display: flex; align-items: center; gap: 9px; font-weight: 600; color: var(--ink) }
+strong { font: bold 25px Consolas,monospace }
+.pass { --ink: #046648; --wash: #e2f6ec }
+.conflict { --ink: #ad3229; --wash: #fcebe7 }
+.needs_review { --ink: #855009; --wash: #fff2d6 }
+section { background: #fff; border: 1px solid #d4e2e5; border-radius: 13px; margin: 18px 0; padding: 23px 26px; scroll-margin-top: 16px }
+section:target { border-color: #16816e }
+.overview header { padding-bottom: 13px }
+.choice { display: grid; grid-template-columns: 185px 93px 1fr 18px; align-items: center; gap: 15px; border-top: 1px solid #e0e9ea;
+          padding: 16px 0; text-decoration: none; color: inherit }
+.choice:hover, .choice:focus-visible { background: #f3faf9 }
+.choice em { font-size: 19px; color: #107963 }
+.choice b { font-size: 16px; color: #0e4956 }
+.badge { display: inline-block; color: var(--ink); background: var(--wash); padding: 3px 10px; font-weight: 600;
+         width: fit-content; white-space: nowrap; font-size: 13px; border-radius: 6px }
+.limit { border-top: 1px solid #e0e9ea; padding-top: 15px }
+.conditions p, footer p { margin: 8px 0 14px }
+dl { display: grid; grid-template-columns: repeat(5,1fr); gap: 18px }
+dt { font-size: 13px }
+dd { font-size: 18px; font-weight: 600 }
+.n { color: #52767b; font-family: Consolas,monospace }
+.back { margin-left: auto }
+.reason { margin-top: 14px; border-left: 3px solid var(--ink); background: var(--wash); color: var(--ink); padding: 9px 14px }
+.pins { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px }
+.pin { display: flex; gap: 12px; align-items: center; background: #f0f6f7; padding: 13px; border-radius: 6px }
+.pin b { background: #234455; color: #fff; padding: 0 8px; border-radius: 4px }
+.pin code { margin-left: auto; font-weight: bold }
+.bad { background: #fcebe7; color: #ad3229 }
+.bad b { background: #ad3229 }
+table { border-collapse: collapse; width: 100%; font-size: 14px; text-align: left }
+th, td { border-bottom: 1px solid #e3ebed; padding: 11px; vertical-align: top }
+thead { color: #536976; background: #f1f6f7 }
+th:first-child { width: 136px }
+th:nth-child(2) { width: 103px }
+th:last-child { width: 96px }
+td a { white-space: nowrap }
+footer { padding: 16px 4px }
+footer code { font-size: 12px }
+@media (max-width: 850px) {
+    main { padding: 18px 14px }
+    section { padding: 17px }
+    .pins { grid-template-columns: 1fr }
+    dl { grid-template-columns: repeat(3,1fr) }
+    .choice { grid-template-columns: 1fr auto auto; gap: 6px }
+    .choice span:not(.badge) { grid-area: 2 / 1 / auto / -1 }
+    .choice em { grid-area: 1 / 3 }
+}
+@media (max-width: 660px) {
+    .counts { justify-content: space-between; gap: 3px }
+    .counts div { font-size: 13px; gap: 5px }
+    strong { font-size: 19px }
+    .brand { gap: 5px; font-size: 11px }
+    dl { grid-template-columns: repeat(2,1fr) }
+    .line small { margin: 0 0 12px }
+    .n { display: none }
+    h2 { font-size: 17px }
+    .back { font-size: 12px }
+    table, tbody { display: block }
+    thead { display: none }
+    tr { display: grid; grid-template-columns: 1fr auto; row-gap: 6px; border-top: 1px solid #dce6e8; padding: 10px 0 }
+    td, th { border: none; padding: 0 }
+    th:first-child { width: auto }
+    td:nth-child(3), td:last-child { grid-column: span 2 }
+}
+@media print {
+    :root { background: white; font-size: 10pt }
+    main, section { padding: 0 }
+    section { border: none; break-before: page }
+    .overview, .conditions { break-before: auto }
+    .back, .choice em, .overview small { display: none }
+    th, td { padding: 5px }
+    tr, .pin, .choice, footer { break-inside: avoid }
+    a { text-decoration: none }
+}

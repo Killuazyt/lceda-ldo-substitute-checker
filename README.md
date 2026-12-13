@@ -2,13 +2,65 @@
 
 #嘉立创EDA AI生态热身赛
 
-本项目参加嘉立创 EDA AI 驱动硬件开发工具生态热身赛的 AI Agent 赛道。目前可以按位号读取 PCB 上的料号、封装和焊盘网络，与关联原理图逐脚核对，并用已核对的原厂手册证据定位 AP7333 替代料的引脚冲突。模型自动提取手册资料和电气规格核验处于开发计划中。
+贴片前遇到缺料，给出嘉立创 EDA 专业版工程、位号、候选料号、原厂 PDF 和工况，就能批量核对固定输出三脚 LDO。工具在临时副本中读取原理图与 PCB，逐脚对照手册，检查供电、负载、压差、功耗和电容条件，并生成附原厂页码的中文报告。
 
-PCB 设计完成后遇到贴片缺料，工程师可以给出目标位号、候选料号和原厂数据手册。项目计划通过嘉立创 EDA 专业版 CLI 读取 `.eprj3` 工程中的 BOM、原理图网表和 PCB 焊盘网络，由模型提取对应封装的引脚功能和电气规格，再根据现有接线和给定工况运行核验。报告将列出冲突的焊盘、网络和数据手册页码，资料不足时提示人工确认。
+本项目参加嘉立创 EDA AI 驱动硬件开发工具生态热身赛的 AI Agent 赛道。当前版本由本地规则解析两份已验证版次的手册，无需模型密钥。外部模型的接入与兼容性测试尚未进行。
 
-首版覆盖固定输出 LDO。仓库附带一块面向传感器供电的 5 V 转 3.3 V 电源样板，作为后续替代料案例的接线基准。
+## 先看一块板的四种结果
 
-## 案例一 · AP7333-33SRG-7 的引脚冲突
+样板 U1 原件为 `AP7333-33SAG-7`。工程实读接线为 1 脚接 `5V`、2 脚接 `3V3`、3 脚接 `GND`。下表使用 [100 mA 示例工况](examples/ap7333-power/conditions/light.json)，温度、有效电容和 ESR 等为设计假设。[查看批量核验报告](examples/ap7333-power/reports/comparison.md)
+
+| 候选输入 | 结果 | 关键依据 |
+| --- | --- | --- |
+| AP7313-33SAG-7 | 初筛通过 | 引脚一致，12 项电气初筛通过，持续负载余量 50 mA |
+| AP7333-33SRG-7 | 存在冲突 | 1、3 脚的输入与地互换 |
+| AP7333-30SAG-7 | 存在冲突 | 引脚一致，但标称输出为 3.0 V，目标为 3.3 V |
+| AP7333-33 | 待确认 | 缺少封装后缀，无法确定引脚排列 |
+
+将同一个 AP7313 候选件改为 [200 mA 工况](examples/ap7333-power/conditions/heavy.json)，持续负载超出推荐上限 50 mA。[缺项示例](examples/ap7333-power/conditions/incomplete.json) 则会明确要求补充负载、环境温度和输出电容 ESR。以上结果用于选料初筛，封装尺寸、实际贴装方向、动态响应、压降和散热仍需手工复核或实测。
+
+## 运行完整工具
+
+已在 Windows、Python 3.11 和嘉立创 EDA 专业版 `4.1.128.eafc08c8` 上验证。打开客户端，在仓库根目录执行以下 PowerShell 命令。首次安装依赖和下载手册需要联网，之后的 `parse`、`check` 和验收过程均从本地读取手册。
+
+```powershell
+python -m venv .venv
+$py = '.\.venv\Scripts\python.exe'
+& $py -m pip install -r requirements.txt
+& $py scripts/ldo.py fetch
+$env:LCEDA_CLI = 'D:\Program Files\lceda-pro\lceda-pro.exe'  # 按实际位置调整
+$board = 'examples/ap7333-power'
+& $py scripts/ldo.py check "$board/ap7333-power.eprj3" U1 --pcb PCB1 --conditions "$board/conditions/light.json" --candidate AP7313-33SAG-7 --candidate AP7333-33SRG-7 --candidate AP7333-30SAG-7 --candidate AP7333-33 --out output/light
+```
+
+打开 `output/light/report.html`，选择候选料号可跳到相应的焊盘和电气详情。页码链接指向 Diodes 原厂 PDF。同目录还会生成 `report.md` 和 `report.json`。重复运行会更新该目录的三份报告，建议每个工况独立指定 `--out`。本例包含冲突，正常生成报告后的退出码为 1。
+
+| 退出码 | 含义 |
+| --- | --- |
+| 0 | 所有候选通过所检项目，状态为 `pass` |
+| 1 | 至少一项冲突，状态为 `conflict` |
+| 2 | 没有确定冲突，但资料不足或需要复核，状态为 `needs_review` |
+| 3 | 工程、PDF 或工况读取失败，本次无有效结论 |
+
+用 `--format json` 可将结果直接传给上层程序。不指定 `--out` 时默认向标准输出写 Markdown。省略工况会列出缺项，未核实原理图与 PCB 一致性或缺少完整料号时跳过电气结论。判断冲突优先于缺项。
+
+### 手册解析和工况
+
+- `& $py scripts/ldo.py parse` 从 PDF 的版面文字提取订购代码、封装、引脚、推荐工作条件、绝对额定值、电气特性和电容建议。当前适配 [AP7333 Rev. 2](https://www.diodes.com/datasheet/download/AP7333.pdf) 和 [AP7313 Rev. 2](https://www.diodes.com/datasheet/download/AP7313.pdf)，各 9 种电压代码、2 种封装。订购表允许的组合不代表现货或在产。
+- `fetch` 将两份 PDF 保存到 `.local/datasheets/`。也可以在 `parse` 或 `check` 后重复指定 `--datasheet 路径`，需包含原件和候选件所用的全部手册。PDF 的 SHA-256 与核对版次不符时停止。暂不支持扫描件或其他版式。[核对基准](evidence/parsed.json) 只用于回归测试，正式核验从 PDF 重新提取。
+- 工况文件中电压用 V，负载用 mA，温度用 °C，有效电容用 µF，ESR 用 mΩ。字段名按示例填写。可删除未知字段或填 `null`，程序不会从网络名猜测输入范围、容量或负载。有效容量需考虑直流偏压和温度影响。
+- 输入、负载和环境温度按推荐工作条件判断。标称电压必须与目标一致。压差参考满载最大值及其适用范围。精度估计叠加手册精度、负载调整率和线性调整率。测试条件不足或超出允许误差时转人工确认。
+- 功耗估算采用 `(Vin_max − Vout_min) × Iload + Vin_max × IQ`，其中输出下沿由允许误差计算。结温估算采用 `Ta + P × θJA`。额定功耗仅在手册指定温度下比较，典型热阻和误差估算均不能代替实板验证。
+
+### 一条命令全流程验收
+
+```powershell
+& $py scripts/verify_ldo.py
+```
+
+该命令依次运行单元测试、两份真实 PDF 的提取对照、被改动手册的拒绝测试、整板验收、批量比较和三个单料场景。检查各次退出码、三种报告的内容和原始工程文件摘要。通过后写入 `output/acceptance.json`，四组报告位于 `output/light`、`output/single`、`output/heavy`、`output/incomplete`。
+
+## 单独复现早期引脚核验
 
 样板 U1 原装 `AP7333-33SAG-7`。缺料时拿到同为 3.3 V 的 `AP7333-33SRG-7`，可以检查它按原方向贴装时每个引脚会接到哪里。打开嘉立创 EDA 专业版，在仓库根目录运行以下 PowerShell 命令。
 
@@ -20,7 +72,7 @@ python scripts/check_pinout.py $project U1 --pcb PCB1 --candidate AP7333-33SRG-7
 
 该命令输出中文 Markdown。实测焊盘 1 接 `5V`，原件需要输入，候选件在此脚接地。焊盘 3 接 `GND`，候选件在此脚需要输入。焊盘 2 的输出功能一致。因此这个候选件不能按原方向直接替换 U1。[实际运行报告](examples/ap7333-power/reports/ap7333-33srg-7.md)
 
-每次运行都从工程副本读取 U1 的两侧接线，再用完整料号选择原件和候选件各自的封装列，逐焊盘比较。当前手册证据覆盖这两个完整料号，记录了原厂 PDF 的版本、页码和 SHA-256。第 2 页给出订购代码与顶视图，第 3 页列出各引脚的功能。[结构化证据](evidence/ap7333.json) · [原厂手册第 2 页](https://www.diodes.com/datasheet/download/AP7333.pdf#page=2) · [原厂手册第 3 页](https://www.diodes.com/datasheet/download/AP7333.pdf#page=3)
+此处的独立脚本仅使用上述两个 AP7333 完整料号的引脚证据。第 2 页给出订购代码与顶视图，第 3 页列出各引脚的功能。[结构化证据](evidence/ap7333.json) · [原厂手册第 2 页](https://www.diodes.com/datasheet/download/AP7333.pdf#page=2) · [原厂手册第 3 页](https://www.diodes.com/datasheet/download/AP7333.pdf#page=3)
 
 在同一块板上改变 `--candidate` 可复现实测对照。加 `--format json` 可获取机器可读的 `status`、逐脚结果和证据来源。
 
@@ -100,9 +152,9 @@ python scripts/read_component.py $project U4 --pcb PCB1
 | 目标 | 预期结果 | 状态 |
 | --- | --- | --- |
 | 读取真实 EDA 工程 | 能按位号导出料号、封装、焊盘编号及其网络 | 官方样板 U1、U4 已通过。自建参赛样板原理图与 PCB 已核对 11/11 脚，差异反例已通过 |
-| 所检条件匹配 | 报告列出通过的引脚和电气项目，附原厂手册页码 | 已用原型号对照验证 3 个引脚一致。电气规格待实现 |
+| 所检条件匹配 | 报告列出通过的引脚和电气项目，附原厂手册页码 | AP7313-33SAG-7 的 100 mA 示例初筛通过，200 mA 时检出超载 |
 | 引脚冲突 | 能指出 AP7333 两种封装版本的输入与地互换所涉及的焊盘和网络 | 已实测 SOT23R 候选件在原板焊盘 1（5V）、3（GND）上冲突，报告附原厂手册页码 |
-| 资料不足 | 缺少完整型号、对应封装信息或必要工况时，提示待人工确认并列出缺项 | 已实测不完整料号转人工确认。电气工况缺项待实现 |
+| 资料不足 | 缺少完整型号、对应封装信息或必要工况时，提示待人工确认并列出缺项 | 已验证不完整料号和工况缺项 |
 | 模型验证 | 用同一版本、同一组案例实测 DeepSeek、OpenAI、Google 和 Anthropic，记录模型版本、运行命令及结果 | 待实测 |
 | 节省核对时间 | 用同一批案例比较人工查表和工具辅助的核验耗时，记录漏判和误判 | 待实测 |
 

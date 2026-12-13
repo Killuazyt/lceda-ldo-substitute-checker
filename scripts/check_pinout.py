@@ -24,7 +24,7 @@ def unique_fields(pairs):
     result = {}
     for key, value in pairs:
         if key in result:
-            raise ValueError(f"手册证据含有重复字段 {key}。")
+            raise ValueError(f"JSON 含有重复字段 {key}。")
         result[key] = value
     return result
 
@@ -101,11 +101,13 @@ def observed_nets(pins, side, issues):
     return nets
 
 
-def compare_pinout(component, candidate, evidence):
+def compare_pinout(component, candidate, evidence, candidate_evidence=None):
     issues = []
     original = component["manufacturerPart"]
     original_package, original_pins = part_pinout(original, "原器件", evidence, issues)
-    candidate_package, candidate_pins = part_pinout(candidate, "候选器件", evidence, issues)
+    if candidate_evidence is None:
+        candidate_evidence = evidence
+    candidate_package, candidate_pins = part_pinout(candidate, "候选器件", candidate_evidence, issues)
     result = {
         "status": "needs_review", "designator": component["designator"],
         "pcb": component["pcb"], "schematic": component["schematic"], "footprint": component["footprint"],

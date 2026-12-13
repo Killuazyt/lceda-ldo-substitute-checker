@@ -1,0 +1,13 @@
+{
+  "note": "演示假设，与轻载工况相比仅将持续负载提高到 200 mA，参数未经实测。",
+  "vinMinV": 4.75,
+  "vinMaxV": 5.25,
+  "voutV": 3.3,
+  "tolerancePct": 5,
+  "loadMa": 200,
+  "ambientC": 25,
+  "cinUf": 1,
+  "coutUf": 1,
+  "coutEsrMohm": 50,
+  "coutDielectric": "X7R"
+}

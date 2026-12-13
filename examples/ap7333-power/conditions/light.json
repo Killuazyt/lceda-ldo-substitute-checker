@@ -1,0 +1,13 @@
+{
+  "note": "演示假设，5 V 输入允许 ±5%，3.3 V 电源轨允许 ±5%。负载、环境温度、有效电容和 ESR 均非实测。",
+  "vinMinV": 4.75,
+  "vinMaxV": 5.25,
+  "voutV": 3.3,
+  "tolerancePct": 5,
+  "loadMa": 100,
+  "ambientC": 25,
+  "cinUf": 1,
+  "coutUf": 1,
+  "coutEsrMohm": 50,
+  "coutDielectric": "X7R"
+}

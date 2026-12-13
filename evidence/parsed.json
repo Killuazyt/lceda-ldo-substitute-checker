@@ -1,0 +1,270 @@
+{
+  "AP7333": {
+    "datasheet": {
+      "title": "AP7333",
+      "manufacturer": "Diodes Incorporated",
+      "revision": "Rev. 2, November 2009",
+      "url": "https://www.diodes.com/datasheet/download/AP7333.pdf",
+      "sha256": "cc084f75d5f4566c3ebdb6a1b35d669ca29ea204cf65c3f6d94267efebdd9682",
+      "orderingPage": 2,
+      "pinoutPage": 3,
+      "ratingsPage": 4,
+      "electricalPage": 5,
+      "applicationPage": 9
+    },
+    "parts": {
+      "AP7333-10SAG-7": "SOT23",
+      "AP7333-10SRG-7": "SOT23R",
+      "AP7333-12SAG-7": "SOT23",
+      "AP7333-12SRG-7": "SOT23R",
+      "AP7333-15SAG-7": "SOT23",
+      "AP7333-15SRG-7": "SOT23R",
+      "AP7333-18SAG-7": "SOT23",
+      "AP7333-18SRG-7": "SOT23R",
+      "AP7333-20SAG-7": "SOT23",
+      "AP7333-20SRG-7": "SOT23R",
+      "AP7333-25SAG-7": "SOT23",
+      "AP7333-25SRG-7": "SOT23R",
+      "AP7333-28SAG-7": "SOT23",
+      "AP7333-28SRG-7": "SOT23R",
+      "AP7333-30SAG-7": "SOT23",
+      "AP7333-30SRG-7": "SOT23R",
+      "AP7333-33SAG-7": "SOT23",
+      "AP7333-33SRG-7": "SOT23R"
+    },
+    "outputsV": {
+      "AP7333-10SAG-7": 1.0,
+      "AP7333-10SRG-7": 1.0,
+      "AP7333-12SAG-7": 1.2,
+      "AP7333-12SRG-7": 1.2,
+      "AP7333-15SAG-7": 1.5,
+      "AP7333-15SRG-7": 1.5,
+      "AP7333-18SAG-7": 1.8,
+      "AP7333-18SRG-7": 1.8,
+      "AP7333-20SAG-7": 2.0,
+      "AP7333-20SRG-7": 2.0,
+      "AP7333-25SAG-7": 2.5,
+      "AP7333-25SRG-7": 2.5,
+      "AP7333-28SAG-7": 2.8,
+      "AP7333-28SRG-7": 2.8,
+      "AP7333-30SAG-7": 3.0,
+      "AP7333-30SRG-7": 3.0,
+      "AP7333-33SAG-7": 3.3,
+      "AP7333-33SRG-7": 3.3
+    },
+    "pinouts": {
+      "SOT23": {
+        "1": "IN",
+        "2": "OUT",
+        "3": "GND"
+      },
+      "SOT23R": {
+        "3": "IN",
+        "2": "OUT",
+        "1": "GND"
+      }
+    },
+    "limits": {
+      "inputV": [
+        2.0,
+        6.0
+      ],
+      "absoluteInputV": 7.0,
+      "loadMa": [
+        0.0,
+        300.0
+      ],
+      "ambientC": [
+        -40.0,
+        85.0
+      ],
+      "junctionC": [
+        -40.0,
+        125.0
+      ],
+      "powerAtC": 25.0,
+      "package": {
+        "SOT23": {
+          "absoluteMw": 600.0,
+          "thetaJaTypicalCPerW": 207.0
+        },
+        "SOT23R": {
+          "absoluteMw": 540.0,
+          "thetaJaTypicalCPerW": 230.0
+        }
+      },
+      "testC": 25.0,
+      "testHeadroomV": 1.0,
+      "iqMaxUa": 85.0,
+      "dropout": {
+        "atMa": 300.0,
+        "typMv": 300.0,
+        "maxMv": 550.0,
+        "aboveV": 1.8
+      },
+      "accuracy": {
+        "ambientC": [
+          -40.0,
+          85.0
+        ],
+        "atMa": 30.0,
+        "pct": [
+          -2.0,
+          2.0
+        ]
+      },
+      "loadRegPct": [
+        -0.6,
+        0.6
+      ],
+      "lineRegMaxPctPerV": 0.2,
+      "cinRecommendedUf": 1.0,
+      "coutUf": [
+        1.0,
+        4.7
+      ],
+      "esrMohm": [
+        10.0,
+        200.0
+      ],
+      "dielectrics": [
+        "X7R",
+        "X5R"
+      ]
+    }
+  },
+  "AP7313": {
+    "datasheet": {
+      "title": "AP7313",
+      "manufacturer": "Diodes Incorporated",
+      "revision": "Rev. 2, November 2009",
+      "url": "https://www.diodes.com/datasheet/download/AP7313.pdf",
+      "sha256": "1ef834aad1c7bc4bc71e67fc6a468f62df10f7659a58af665e85d8e51da9244c",
+      "orderingPage": 2,
+      "pinoutPage": 3,
+      "ratingsPage": 4,
+      "electricalPage": 5,
+      "applicationPage": 10
+    },
+    "parts": {
+      "AP7313-10SAG-7": "SOT23",
+      "AP7313-10SRG-7": "SOT23R",
+      "AP7313-12SAG-7": "SOT23",
+      "AP7313-12SRG-7": "SOT23R",
+      "AP7313-15SAG-7": "SOT23",
+      "AP7313-15SRG-7": "SOT23R",
+      "AP7313-18SAG-7": "SOT23",
+      "AP7313-18SRG-7": "SOT23R",
+      "AP7313-20SAG-7": "SOT23",
+      "AP7313-20SRG-7": "SOT23R",
+      "AP7313-25SAG-7": "SOT23",
+      "AP7313-25SRG-7": "SOT23R",
+      "AP7313-28SAG-7": "SOT23",
+      "AP7313-28SRG-7": "SOT23R",
+      "AP7313-30SAG-7": "SOT23",
+      "AP7313-30SRG-7": "SOT23R",
+      "AP7313-33SAG-7": "SOT23",
+      "AP7313-33SRG-7": "SOT23R"
+    },
+    "outputsV": {
+      "AP7313-10SAG-7": 1.0,
+      "AP7313-10SRG-7": 1.0,
+      "AP7313-12SAG-7": 1.2,
+      "AP7313-12SRG-7": 1.2,
+      "AP7313-15SAG-7": 1.5,
+      "AP7313-15SRG-7": 1.5,
+      "AP7313-18SAG-7": 1.8,
+      "AP7313-18SRG-7": 1.8,
+      "AP7313-20SAG-7": 2.0,
+      "AP7313-20SRG-7": 2.0,
+      "AP7313-25SAG-7": 2.5,
+      "AP7313-25SRG-7": 2.5,
+      "AP7313-28SAG-7": 2.8,
+      "AP7313-28SRG-7": 2.8,
+      "AP7313-30SAG-7": 3.0,
+      "AP7313-30SRG-7": 3.0,
+      "AP7313-33SAG-7": 3.3,
+      "AP7313-33SRG-7": 3.3
+    },
+    "pinouts": {
+      "SOT23": {
+        "1": "IN",
+        "2": "OUT",
+        "3": "GND"
+      },
+      "SOT23R": {
+        "3": "IN",
+        "2": "OUT",
+        "1": "GND"
+      }
+    },
+    "limits": {
+      "inputV": [
+        2.0,
+        6.0
+      ],
+      "absoluteInputV": 7.0,
+      "loadMa": [
+        0.0,
+        150.0
+      ],
+      "ambientC": [
+        -40.0,
+        85.0
+      ],
+      "junctionC": [
+        -40.0,
+        125.0
+      ],
+      "powerAtC": 25.0,
+      "package": {
+        "SOT23": {
+          "absoluteMw": 600.0,
+          "thetaJaTypicalCPerW": 207.0
+        },
+        "SOT23R": {
+          "absoluteMw": 540.0,
+          "thetaJaTypicalCPerW": 230.0
+        }
+      },
+      "testC": 25.0,
+      "testHeadroomV": 1.0,
+      "iqMaxUa": 85.0,
+      "dropout": {
+        "atMa": 150.0,
+        "typMv": 150.0,
+        "maxMv": 300.0,
+        "aboveV": 1.8
+      },
+      "accuracy": {
+        "ambientC": [
+          -40.0,
+          85.0
+        ],
+        "atMa": 30.0,
+        "pct": [
+          -2.0,
+          2.0
+        ]
+      },
+      "loadRegPct": [
+        -0.6,
+        0.6
+      ],
+      "lineRegMaxPctPerV": 0.2,
+      "cinRecommendedUf": 1.0,
+      "coutUf": [
+        1.0,
+        4.7
+      ],
+      "esrMohm": [
+        10.0,
+        200.0
+      ],
+      "dielectrics": [
+        "X7R",
+        "X5R"
+      ]
+    }
+  }
+}

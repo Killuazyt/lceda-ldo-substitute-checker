@@ -1,0 +1,10 @@
+{
+  "note": "演示资料不全时的处理。负载、环境温度和输出电容 ESR 暂时未知。",
+  "vinMinV": 4.75,
+  "vinMaxV": 5.25,
+  "voutV": 3.3,
+  "tolerancePct": 5,
+  "cinUf": 1,
+  "coutUf": 1,
+  "coutDielectric": "X7R"
+}
