@@ -37,13 +37,14 @@ if (matches.length !== 1) {
 const component = matches[0];
 const pads = await eda.pcb_PrimitiveComponent.getAllPinsByPrimitiveId(component.getState_PrimitiveId());
 if (!pads.length) throw new Error(`No footprint pads found for ${designator}`);
+const footprint = component.getState_Footprint();
 
 const report = {
     pcb: board.name,
     designator,
     manufacturerPart: component.getState_ManufacturerId() || null,
     supplierPart: component.getState_SupplierId() || null,
-    footprint: component.getState_Footprint()?.name || null,
+    footprint: footprint?.name || null,
     pads: pads.map(pad => ({number: pad.getState_PadNumber(), net: pad.getState_Net() || null}))
         .sort(byPinNumber),
 };
@@ -62,9 +63,15 @@ if (!file) throw new Error(`Could not export netlist for ${schematic.name}`);
 const netlist = JSON.parse(await file.text());
 const symbols = Object.values(netlist.components || {}).filter(c => c.props?.Designator === designator);
 if (!symbols.length) throw new Error(`No ${designator} in schematic ${schematic.name}`);
-const pins = symbols.flatMap(c => Object.entries(c.pinInfoMap || {})
-    .map(([number, pin]) => ({number, net: pin.net || null})));
+const pins = symbols.flatMap(c => Object.entries(c.pinInfoMap || {}));
 if (!pins.length) throw new Error(`No schematic pins found for ${designator}`);
+// A multi-symbol reference has no unique source for the three-pin LDO check.
+const props = symbols.length === 1 ? symbols[0].props : {};
 report.schematic = schematic.name;
-report.schematicPins = pins.sort(byPinNumber);
+report.schematicManufacturerPart = props["Manufacturer Part"] || null;
+report.footprintId = footprint?.uuid || null;
+report.schematicFootprintId = props.Footprint || null;
+report.schematicFootprint = props.FootprintName || null;
+report.schematicPinNames = Object.fromEntries(pins.map(([number, pin]) => [number, pin.name || null]));
+report.schematicPins = pins.map(([number, pin]) => ({number, net: pin.net || null})).sort(byPinNumber);
 return report;

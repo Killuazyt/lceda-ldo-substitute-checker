@@ -30,18 +30,23 @@ python scripts/check_pinout.py $project U1 --pcb PCB1 --candidate AP7333-33SRG-7
 | `AP7333-33SAG-7` | `pin_match`，原型号的三个引脚功能均一致 | 0 |
 | `AP7333-33` | `needs_review`，料号缺少封装后缀 | 2 |
 
-若工程两侧接线不一致，报告会列出有差异的焊盘和网络，返回 `needs_review`。工程或证据读取失败时退出码为 3。引脚匹配后，仍需单独核验电压、电流、散热和封装尺寸。
+即使接线相同，原理图与 PCB 的制造商料号、封装名称或封装标识不一致时，工具也会返回 `needs_review`。原理图符号的引脚名称还要和原件手册逐脚核对。当前支持输入 `IN/VIN`、输出 `OUT/VOUT` 和接地 `GND`，缺失或无法识别的名称转人工确认。工程或证据读取失败时退出码为 3。引脚匹配后，仍需单独核验电压、电流、散热和封装尺寸。
 
-## 在参赛样板上复现
+## 在本地验收参赛样板
 
-打开嘉立创 EDA 专业版，在仓库根目录运行以下 PowerShell 命令。第一条 Python 命令逐脚对照 U1，第二条按样板的设计值验收整板。需要在 EDA 中查看或编辑时，打开工程索引，保留旁边的 `sch` 和 `pcb` 文件夹。[样板工程](examples/ap7333-power/ap7333-power.eprj3) · [原理图预览](examples/ap7333-power/preview/schematic.png) · [PCB 预览](examples/ap7333-power/preview/pcb.png)
+测试其他模型前，先在本地运行下面的检查。单元测试只用 Python 标准库。后两条命令需要打开嘉立创 EDA 专业版，在仓库根目录运行。整个过程无需模型 API 或密钥。
 
 ```powershell
+python -m unittest discover -s scripts -v
 $env:LCEDA_CLI = 'D:\Program Files\lceda-pro\lceda-pro.exe'  # 按本机安装位置调整
 $project = 'examples/ap7333-power/ap7333-power.eprj3'
 python scripts/read_component.py $project U1 --pcb PCB1 --check-schematic
 python scripts/verify_power_sample.py
 ```
+
+整板验收会核对 5 个器件、11 个引脚，用同一次读取的 U1 验证上表 3 种输入，并将生成的冲突报告与仓库中的 Markdown 逐字对照。若要一并校验手册版本，将[原厂 PDF](https://www.diodes.com/datasheet/download/AP7333.pdf) 保存到本机后运行 `python scripts/verify_power_sample.py --datasheet "D:\Downloads\AP7333.pdf"`，路径按实际位置调整。未传入 PDF 时会显示 `SKIP`。文件摘要不一致时验收失败，需要重新核对版本和页码。
+
+在 EDA 中打开工程索引时，保留旁边的 `sch` 和 `pcb` 文件夹。[样板工程](examples/ap7333-power/ap7333-power.eprj3) · [原理图预览](examples/ap7333-power/preview/schematic.png) · [PCB 预览](examples/ap7333-power/preview/pcb.png)
 
 U1 为 Diodes `AP7333-33SAG-7`，立创编号 `C150746`，库封装 `SOT-23-3_L2.9-W1.3-P1.90-LS2.4-BR`。J1 引入 5 V，J2 引出 3.3 V，C1、C2 分别在输入和输出对地接一颗 1 µF、25 V、X7R 陶瓷电容。U1 的引脚功能取自原厂手册第 3 页的 SOT23 列。[原厂引脚功能表](https://www.diodes.com/datasheet/download/AP7333.pdf#page=3) · [U1 料号](https://www.lcsc.com/product-detail/C150746.html) · [电容料号](https://www.lcsc.com/product-detail/C116352.html)
 
@@ -51,7 +56,17 @@ U1 为 Diodes `AP7333-33SAG-7`，立创编号 `C150746`，库封装 `SOT-23-3_L2
 | J1 输入、C1 输入电容 | `5V` | `GND` | — |
 | J2 输出、C2 输出电容 | `3V3` | `GND` | — |
 
-在 Windows、专业版 `4.1.128.eafc08c8` 上重新打开工程副本，`Schematic1` 的网表、`PCB1` 的焊盘和上表三方一致，整板验收为 5 个器件、11 个引脚。`--check-schematic` 的 JSON 包含 `pads`、`schematicPins` 和 `connectionsMatch`。差异测试在临时副本中将 U1 的 PCB 焊盘 1 改接 `GND`，原理图仍读到 `5V`，脚本返回 `false` 并以退出码 1 结束。
+在 Windows、专业版 `4.1.128.eafc08c8` 上重新打开工程副本，`Schematic1` 的网表、`PCB1` 的焊盘和上表三方一致。`read_component.py --check-schematic` 输出的 `connectionsMatch` 仅表示引脚编号、网络和出现次数一致。判断候选料时请使用 `check_pinout.py`，它还会核对两侧器件信息和原件的引脚功能。
+
+另在临时副本中逐项改动 U1，并以原型号作为候选料。以下五种情况均实测返回 `needs_review`。
+
+| 仅改动一项 | 核验发现 |
+| --- | --- |
+| 原理图实例改用 `AP7333-33SRG-7` | PCB 仍为 `AP7333-33SAG-7`，即使网络未变也要核对工程版本 |
+| 原理图引入另一名称的封装 | 封装名称不同 |
+| 新封装沿用原名称 | 封装标识不同 |
+| 符号 1 脚改为 `GND` | 与原件手册的输入功能不符 |
+| PCB 焊盘 1 改接 `GND` | 原理图仍为 `5V`，读取脚本也返回 `connectionsMatch=false` |
 
 样板采用两层板，三条网络均通过顶层的 16 段铜线连接。保存并重新打开后，专业版原理图和 PCB 的严格 DRC 均返回 0 项。地线采用独立走线，离线布线检查有 1 条未铺地铜提示。当前验证覆盖 EDA 设计文件，实物输出电压和带载性能尚未测量。
 

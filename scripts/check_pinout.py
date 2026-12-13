@@ -3,6 +3,7 @@
 import argparse
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -11,26 +12,43 @@ from read_component import read_project_component
 
 EVIDENCE = Path(__file__).resolve().parents[1] / "evidence" / "ap7333.json"
 PINS = ("1", "2", "3")
+PIN_ROLES = {"IN": "IN", "VIN": "IN", "OUT": "OUT", "VOUT": "OUT", "GND": "GND"}
 EXIT_CODES = {"pin_match": 0, "pin_conflict": 1, "needs_review": 2}
 
 
+def clean(value):
+    return value.strip() if isinstance(value, str) else ""
+
+
+def unique_fields(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"手册证据含有重复字段 {key}。")
+        result[key] = value
+    return result
+
+
 def load_evidence(path):
-    data = json.loads(path.read_text(encoding="utf-8"))
+    data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_fields)
     sections = ("datasheet", "parts", "pinouts")
     if not isinstance(data, dict) or not all(isinstance(data.get(key), dict) for key in sections):
         raise ValueError("手册证据缺少来源、料号或封装引脚表。")
     source = data["datasheet"]
     labels = ("manufacturer", "title", "revision", "url")
-    if not all(isinstance(source.get(key), str) and source[key].strip() for key in labels):
+    if not all(clean(source.get(key)) for key in labels):
         raise ValueError("手册证据缺少厂商、文档名称、版本或来源链接。")
+    if not re.fullmatch(r"[0-9a-fA-F]{64}", clean(source.get("sha256"))):
+        raise ValueError("手册证据缺少有效的 SHA-256 摘要。")
     if not all(type(source.get(key)) is int and source[key] >= 1 for key in ("orderingPage", "pinoutPage")):
         raise ValueError("手册证据缺少有效的订购信息或引脚表页码。")
     return data
 
 
 def part_pinout(part, label, evidence, issues):
-    package = evidence["parts"].get((part or "").strip().upper())
-    pins = evidence["pinouts"].get(package) if isinstance(package, str) else None
+    part = clean(part)
+    package = clean(evidence["parts"].get(part.upper())) or None
+    pins = evidence["pinouts"].get(package)
     if not part:
         issues.append(f"{label}缺少完整制造商料号。")
     elif not package:
@@ -41,7 +59,38 @@ def part_pinout(part, label, evidence, issues):
         and all(role in pins.values() for role in ("IN", "OUT", "GND"))
     ):
         issues.append(f"{label}封装 {package} 的引脚证据不完整。")
+        pins = None
     return package, pins
+
+
+def check_schematic(component, original_pins, issues):
+    original = clean(component["manufacturerPart"])
+    schematic = clean(component.get("schematicManufacturerPart"))
+    if not schematic:
+        issues.append("原理图中无法确定唯一的原器件制造商料号。")
+    elif original and original.upper() != schematic.upper():
+        issues.append(f"原理图料号 {schematic} 与 PCB 料号 {original} 不一致，请先核对工程版本。")
+    footprint = clean(component["footprint"])
+    schematic_footprint = clean(component.get("schematicFootprint"))
+    if not footprint or not schematic_footprint:
+        issues.append("原理图或 PCB 缺少原器件的封装名称。")
+    elif footprint != schematic_footprint:
+        issues.append(f"原理图封装 {schematic_footprint} 与 PCB 封装 {footprint} 不一致。")
+    else:
+        pcb_id = clean(component.get("footprintId"))
+        schematic_id = clean(component.get("schematicFootprintId"))
+        if not pcb_id or not schematic_id:
+            issues.append("原理图或 PCB 缺少封装标识，无法确认同名封装。")
+        elif pcb_id != schematic_id:
+            issues.append(f"同名封装 {footprint} 的标识不一致，原理图为 {schematic_id}，PCB 为 {pcb_id}。")
+
+    if original_pins:
+        names = component.get("schematicPinNames")
+        for number in PINS:
+            name = clean(names.get(number)) if isinstance(names, dict) else ""
+            expected = original_pins[number]
+            if PIN_ROLES.get(name.upper()) != expected:
+                issues.append(f"原理图 {number} 脚名称为 {name or '未提供'}，无法确认与原件手册中的 {expected} 一致。")
 
 
 def observed_nets(pins, side, issues):
@@ -60,12 +109,16 @@ def compare_pinout(component, candidate, evidence):
     result = {
         "status": "needs_review", "designator": component["designator"],
         "pcb": component["pcb"], "schematic": component["schematic"], "footprint": component["footprint"],
+        "schematicManufacturerPart": component.get("schematicManufacturerPart"),
+        "footprintId": component.get("footprintId"),
+        "schematicFootprintId": component.get("schematicFootprintId"),
+        "schematicFootprint": component.get("schematicFootprint"),
+        "schematicPinNames": component.get("schematicPinNames"),
         "originalPart": original, "originalPackage": original_package,
         "candidatePart": candidate, "candidatePackage": candidate_package,
         "datasheet": evidence["datasheet"], "pins": [], "issues": issues,
     }
-    if not component["footprint"]:
-        issues.append("工程中缺少原器件的 PCB 封装。")
+    check_schematic(component, original_pins, issues)
     pcb = observed_nets(component["pads"], "PCB", issues)
     schematic = observed_nets(component["schematicPins"], "原理图", issues)
     for number in PINS:
@@ -73,7 +126,7 @@ def compare_pinout(component, candidate, evidence):
             continue
         if pcb[number] != schematic[number]:
             issues.append(f"焊盘 {number} 的 PCB 网络为 {pcb[number] or '未连接'}，原理图网络为 {schematic[number] or '未连接'}。")
-        elif not pcb[number]:
+        elif not clean(pcb[number]):
             issues.append(f"焊盘 {number} 未连接，无法核实其板上用途。")
     if issues:
         return result
